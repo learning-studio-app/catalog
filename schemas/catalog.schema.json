@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Learning Studio course catalog v1",
+  "description": "UTF-8 catalog, at most 2 MiB. Consumers ignore unknown fields. Graph integrity and cross-field totals require separate checks.",
+  "type": "object",
+  "required": ["schema_version", "catalog_id", "title", "description", "updated_at", "courses"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "catalog_id": {"$ref": "#/$defs/slug"},
+    "title": {"$ref": "#/$defs/text"},
+    "description": {"$ref": "#/$defs/text"},
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+    },
+    "courses": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {"$ref": "#/$defs/course"}
+    }
+  },
+  "$defs": {
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+      "not": {"pattern": "[^a-z0-9_-]"}
+    },
+    "text": {"type": "string", "pattern": "\\S", "maxLength": 1000},
+    "id": {"$ref": "#/$defs/text", "maxLength": 128},
+    "strings": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {"$ref": "#/$defs/text"}
+    },
+    "count": {"type": "integer", "minimum": 0},
+    "course": {
+      "type": "object",
+      "required": [
+        "series_id", "course_id", "title", "subtitle", "excerpt", "level", "stack",
+        "status", "git_url", "lecture_count", "authored_lectures", "roadmap_lectures",
+        "estimated_hours", "tags", "highlights", "phases_preview",
+        "concept_graph_summary", "concept_graph_preview"
+      ],
+      "properties": {
+        "series_id": {
+          "$ref": "#/$defs/slug",
+          "not": {"enum": ["con", "prn", "aux", "nul", "com1", "lpt1", "git", "inbox", "state", "overlays", "courses"]}
+        },
+        "course_id": {"$ref": "#/$defs/id"},
+        "title": {"$ref": "#/$defs/text"},
+        "subtitle": {"$ref": "#/$defs/text"},
+        "excerpt": {"$ref": "#/$defs/text"},
+        "level": {"$ref": "#/$defs/text"},
+        "stack": {"$ref": "#/$defs/strings"},
+        "status": {"enum": ["available", "preview"]},
+        "git_url": {
+          "description": "Use null for unpublished courses, bundled for the local seed or a credential-free HTTPS Git remote.",
+          "oneOf": [
+            {"type": "null"},
+            {"const": "bundled"},
+            {
+              "type": "string",
+              "maxLength": 400,
+              "format": "uri",
+              "pattern": "^https://(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\\.)+[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?::[0-9]{1,5})?(?:/(?!\\.{1,2}(?:/|$))[A-Za-z0-9._~][A-Za-z0-9._~-]*)+$",
+              "not": {"pattern": "\\s"}
+            }
+          ]
+        },
+        "lecture_count": {"$ref": "#/$defs/count"},
+        "authored_lectures": {"$ref": "#/$defs/count"},
+        "roadmap_lectures": {"$ref": "#/$defs/count"},
+        "estimated_hours": {"type": "number", "minimum": 0},
+        "tags": {"$ref": "#/$defs/strings"},
+        "highlights": {"$ref": "#/$defs/strings"},
+        "phases_preview": {"type": "array", "maxItems": 100, "items": {"$ref": "#/$defs/phase"}},
+        "concept_graph_summary": {"$ref": "#/$defs/summary"},
+        "concept_graph_preview": {"$ref": "#/$defs/graph"}
+      },
+      "if": {"properties": {"git_url": {"const": "bundled"}}},
+      "then": {"properties": {"series_id": {"const": "llm-research-engineer-2027"}}}
+    },
+    "phase": {
+      "type": "object",
+      "required": ["phase_id", "title", "lecture_count"],
+      "properties": {
+        "phase_id": {"$ref": "#/$defs/id"},
+        "title": {"$ref": "#/$defs/text"},
+        "lecture_count": {"$ref": "#/$defs/count"}
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": ["concept_count", "edge_count", "tier_counts"],
+      "properties": {
+        "concept_count": {"type": "integer", "minimum": 1, "maximum": 500},
+        "edge_count": {"$ref": "#/$defs/count", "maximum": 5000},
+        "tier_counts": {
+          "type": "object",
+          "required": ["1", "2", "3", "4", "5"],
+          "patternProperties": {"^[1-5]$": {"$ref": "#/$defs/count"}},
+          "additionalProperties": false
+        }
+      }
+    },
+    "graph": {
+      "type": "object",
+      "required": ["nodes", "edges"],
+      "properties": {
+        "nodes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "items": {"$ref": "#/$defs/node"}
+        },
+        "edges": {
+          "type": "array",
+          "maxItems": 5000,
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/edge"}
+        }
+      }
+    },
+    "node": {
+      "type": "object",
+      "required": ["concept_id", "title", "tier", "prerequisites", "summary"],
+      "properties": {
+        "concept_id": {"$ref": "#/$defs/id"},
+        "title": {"$ref": "#/$defs/text"},
+        "tier": {"type": "integer", "minimum": 1, "maximum": 5},
+        "prerequisites": {
+          "type": "array",
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/id"}
+        },
+        "summary": {"$ref": "#/$defs/text"}
+      }
+    },
+    "edge": {
+      "type": "object",
+      "required": ["from", "to"],
+      "properties": {
+        "from": {"$ref": "#/$defs/id"},
+        "to": {"$ref": "#/$defs/id"}
+      }
+    }
+  }
+}
